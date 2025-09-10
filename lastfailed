@@ -1,0 +1,3 @@
+{
+  "tests/test_comments_api.py::test_add_edit_delete_comment": true
+}

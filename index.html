@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Tasks + Comments</title>
+    <style>
+      body { font-family: Arial, sans-serif; padding: 20px }
+      .task { border: 1px solid #ddd; padding: 8px; margin-bottom: 8px }
+    </style>
+  </head>
+  <body>
+    <h1>Tasks</h1>
+    <form id="taskForm">
+      <input name="title" placeholder="Title" required />
+      <input name="description" placeholder="Description" />
+      <button>Create</button>
+    </form>
+    <div id="tasks"></div>
+
+    <script>
+      async function listTasks(){
+        const res = await fetch('/api/tasks/');
+        const tasks = await res.json();
+        const container = document.getElementById('tasks');
+        container.innerHTML = '';
+        for(const t of tasks){
+          const el = document.createElement('div'); el.className='task';
+          el.innerHTML = `<strong>${t.title}</strong> <button data-id="${t.id}" class="del">Delete</button>
+            <div>${t.description || ''}</div>
+            <div><em>Comments</em><div id="comments-${t.id}"></div>
+            <form data-task="${t.id}" class="cform"><input name="content" placeholder="comment" required/><input name="author" placeholder="author"/><button>Add</button></form></div>`;
+          container.appendChild(el);
+          loadComments(t.id);
+        }
+      }
+
+      async function loadComments(taskId){
+        const res = await fetch(`/api/tasks/${taskId}/comments`);
+        const arr = await res.json();
+        const div = document.getElementById('comments-'+taskId);
+        div.innerHTML = '';
+        for(const c of arr){
+          const ce = document.createElement('div');
+          ce.innerHTML = `${c.content} <small>${c.author||''}</small> <button data-id="${c.id}" data-task="${taskId}" class="cedit">Edit</button> <button data-id="${c.id}" data-task="${taskId}" class="cdel">Delete</button>`;
+          div.appendChild(ce);
+        }
+      }
+
+      document.getElementById('taskForm').addEventListener('submit', async e=>{
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        await fetch('/api/tasks/', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:fd.get('title'),description:fd.get('description')})});
+        e.target.reset();
+        listTasks();
+      });
+
+      document.addEventListener('click', async e=>{
+        if(e.target.matches('.del')){
+          const id = e.target.getAttribute('data-id');
+          await fetch('/api/tasks/'+id, {method:'DELETE'});
+          listTasks();
+        }
+        if(e.target.matches('.cdel')){
+          const id = e.target.getAttribute('data-id');
+          const task = e.target.getAttribute('data-task');
+          await fetch(`/api/tasks/${task}/comments/${id}`, {method:'DELETE'});
+          loadComments(task);
+        }
+        if(e.target.matches('.cedit')){
+          const id = e.target.getAttribute('data-id');
+          const task = e.target.getAttribute('data-task');
+          const newc = prompt('New content');
+          if(newc) await fetch(`/api/tasks/${task}/comments/${id}`, {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:newc})});
+          loadComments(task);
+        }
+      });
+
+      document.addEventListener('submit', async e=>{
+        if(e.target.matches('.cform')){
+          e.preventDefault();
+          const task = e.target.getAttribute('data-task');
+          const fd = new FormData(e.target);
+          await fetch(`/api/tasks/${task}/comments`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:fd.get('content'),author:fd.get('author')})});
+          e.target.reset();
+          loadComments(task);
+        }
+      });
+
+      listTasks();
+    </script>
+  </body>
+</html>
